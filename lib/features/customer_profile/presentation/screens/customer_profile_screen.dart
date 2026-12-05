@@ -18,6 +18,45 @@ class CustomerProfileScreen extends StatelessWidget {
         if (state is AuthAuthenticated) {
           final user = state.user;
 
+          Future<void> editProfileField(
+            String title,
+            String currentValue,
+          ) async {
+            final cubit = context.read<AuthCubit>();
+
+            final newValue = await showDialog<String>(
+              context: context,
+              builder: (_) =>
+                  _EditProfileDialog(title: title, currentValue: currentValue),
+            );
+
+            if (newValue == null ||
+                newValue.isEmpty ||
+                newValue == currentValue) {
+              return;
+            }
+
+            final success = await cubit.updateProfile(
+              name: title == 'Full Name' ? newValue : user.name,
+              email: title == 'Email Address' ? newValue : user.email,
+              phone: title == 'Phone Number' ? newValue : user.phone,
+              area: title == 'Area' ? newValue : user.area,
+              avatar: user.avatar,
+            );
+
+            if (!context.mounted) return;
+
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  success
+                      ? '$title updated successfully'
+                      : 'Could not update $title',
+                ),
+              ),
+            );
+          }
+
           return Scaffold(
             backgroundColor: AppColors.backgroundColor,
             appBar: AppBar(
@@ -63,18 +102,51 @@ class CustomerProfileScreen extends StatelessWidget {
                       child: Column(
                         children: [
                           _ProfileInfoRow(
+                            onTap: () =>
+                                editProfileField('Full Name', user.name),
                             icon: Icons.person_outline_rounded,
                             title: 'Full Name',
                             value: user.name,
                           ),
+
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 16),
                             child: Divider(color: AppColors.border, height: 1),
                           ),
+
                           _ProfileInfoRow(
+                            onTap: () =>
+                                editProfileField('Email Address', user.email),
                             icon: Icons.email_outlined,
                             title: 'Email Address',
                             value: user.email,
+                          ),
+
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 16),
+                            child: Divider(color: AppColors.border, height: 1),
+                          ),
+
+                          _ProfileInfoRow(
+                            onTap: () =>
+                                editProfileField('Phone Number', user.phone),
+                            icon: Icons.phone_outlined,
+                            title: 'Phone Number',
+                            value: user.phone,
+                          ),
+
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 16),
+                            child: Divider(color: AppColors.border, height: 1),
+                          ),
+
+                          _ProfileInfoRow(
+                            onTap: () => editProfileField('Area', user.area),
+                            icon: Icons.location_on_outlined,
+                            title: 'Area',
+                            value: user.area.isEmpty
+                                ? 'Not specified'
+                                : user.area,
                           ),
                         ],
                       ),
@@ -170,7 +242,6 @@ class _ProfileHeader extends StatelessWidget {
               left: -40,
               child: _DecorCircle(size: 160, opacity: 0.06),
             ),
-
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 20),
               child: Center(
@@ -340,54 +411,118 @@ class _ProfileInfoRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String value;
+  final VoidCallback onTap;
 
   const _ProfileInfoRow({
     required this.icon,
     required this.title,
     required this.value,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            color: AppColors.primaryLight,
-            borderRadius: BorderRadius.circular(14),
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: AppColors.primaryLight,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(icon, color: AppColors.primaryColor, size: 23),
           ),
-          child: Icon(icon, color: AppColors.primaryColor, size: 23),
+
+          const SizedBox(width: 14),
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const Icon(
+            Icons.edit_outlined,
+            color: AppColors.primaryColor,
+            size: 20,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EditProfileDialog extends StatefulWidget {
+  final String title;
+  final String currentValue;
+
+  const _EditProfileDialog({required this.title, required this.currentValue});
+
+  @override
+  State<_EditProfileDialog> createState() => _EditProfileDialogState();
+}
+
+class _EditProfileDialogState extends State<_EditProfileDialog> {
+  late final TextEditingController controller;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = TextEditingController(text: widget.currentValue);
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Edit ${widget.title}'),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        decoration: InputDecoration(
+          hintText: 'Enter ${widget.title}',
+          border: const OutlineInputBorder(),
         ),
-
-        const SizedBox(width: 14),
-
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppColors.textSecondary,
-                  letterSpacing: 0.3,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
-          ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            Navigator.pop(context, controller.text.trim());
+          },
+          child: const Text('Save'),
         ),
       ],
     );

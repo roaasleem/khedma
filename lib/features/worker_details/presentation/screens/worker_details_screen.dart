@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:khedma/core/models/worker_model.dart';
 import 'package:khedma/core/network/worker_api_service.dart';
@@ -13,6 +12,7 @@ import 'package:khedma/features/reviews/presentation/widgets/reviews_section.dar
 
 import 'package:khedma/features/worker_details/presentation/cubit/worker_details_cubit.dart';
 import 'package:khedma/features/worker_details/presentation/cubit/worker_details_state.dart';
+import 'package:khedma/core/models/service_request_model.dart';
 
 class WorkerDetailsScreen extends StatelessWidget {
   final String workerId;
@@ -67,7 +67,7 @@ class _WorkerDetailsView extends StatelessWidget {
           },
           bottomNavigationBar: loaded == null
               ? null
-              : ContactBar(workerName: loaded.name, phone: loaded.phone),
+              : ServiceRequestBar(worker: loaded),
         );
       },
     );
@@ -100,8 +100,6 @@ class _WorkerDetailsView extends StatelessWidget {
   }
 }
 
-// ---------------- Message ----------------
-
 class _Message extends StatelessWidget {
   final IconData icon;
   final String text;
@@ -130,8 +128,6 @@ class _Message extends StatelessWidget {
     );
   }
 }
-
-// ---------------- Worker Header ----------------
 
 class WorkerHeaderCard extends StatelessWidget {
   final WorkerModel worker;
@@ -251,8 +247,6 @@ class WorkerHeaderCard extends StatelessWidget {
   }
 }
 
-// ---------------- Stat ----------------
-
 class _Stat extends StatelessWidget {
   final String value;
   final String label;
@@ -281,127 +275,167 @@ class _Stat extends StatelessWidget {
   }
 }
 
-// ---------------- Contact Bar ----------------
+class ServiceRequestBar extends StatefulWidget {
+  final WorkerModel worker;
 
-class ContactBar extends StatelessWidget {
-  final String workerName;
-  final String phone;
+  const ServiceRequestBar({super.key, required this.worker});
 
-  const ContactBar({super.key, required this.workerName, required this.phone});
+  @override
+  State<ServiceRequestBar> createState() => _ServiceRequestBarState();
+}
 
-  Future<void> _run(
-    BuildContext context,
-    Future<bool> Function(String) action,
-    String errorMsg,
-  ) async {
-    final ok = await action(phone);
+class _ServiceRequestBarState extends State<ServiceRequestBar> {
+  final TextEditingController _serviceController = TextEditingController();
 
-    if (!ok && context.mounted) {
+  bool _isSending = false;
+  bool _hasPendingRequest = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _checkPendingRequest();
+  }
+
+  void _checkPendingRequest() {
+    final authState = context.read<AuthCubit>().state;
+
+    if (authState is AuthAuthenticated) {
+      _hasPendingRequest = widget.worker.serviceRequests.any(
+        (request) =>
+            request.customerId == authState.user.id &&
+            request.status.toLowerCase() == 'pending',
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _serviceController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendRequest() async {
+    if (_hasPendingRequest) return;
+
+    final description = _serviceController.text.trim();
+
+    if (description.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please describe the service you need.')),
+      );
+      return;
+    }
+
+    final authState = context.read<AuthCubit>().state;
+
+    if (authState is! AuthAuthenticated) {
       ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(errorMsg)));
+          .showSnackBar(const SnackBar(content: Text('Please login first.')));
+      return;
+    }
+
+    setState(() => _isSending = true);
+
+    final request = ServiceRequestModel(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      customerId: authState.user.id,
+      workerName: widget.worker.name,
+      workerPhone: widget.worker.phone,
+      customerName: authState.user.name,
+      customerPhone: authState.user.phone,
+      customerArea: '',
+      service: description,
+    );
+
+    final success = await context.read<WorkerDetailsCubit>().sendServiceRequest(
+      workerId: widget.worker.id,
+      request: request,
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      _isSending = false;
+
+      if (success) {
+        _hasPendingRequest = true;
+      }
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          success
+              ? 'Your request has been sent successfully.'
+              : 'Failed to send request. Please try again.',
+        ),
+      ),
+    );
+
+    if (success) {
+      _serviceController.clear();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final firstName = workerName.trim().isEmpty
-        ? 'worker'
-        : workerName.trim().split(' ').first;
-
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: Row(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Expanded(
-              child: FilledButton.icon(
-                icon: const Icon(Icons.call_outlined, size: 18),
-                label: Text('Call $firstName'),
-                onPressed: () {
-                  _run(
-                    context,
-                    ContactLauncher.call,
-                    'Could not open the phone dialer.',
-                  );
-                },
+            if (_hasPendingRequest) ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Text(
+                  'You already have a pending request with this professional.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.deepOrange, fontSize: 13),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: FilledButton.tonalIcon(
-                icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                label: const Text('WhatsApp'),
-                onPressed: () {
-                  _run(
-                    context,
-                    ContactLauncher.whatsApp,
-                    'Could not open WhatsApp. Please make sure it is installed.',
-                  );
-                },
+            ] else ...[
+              TextField(
+                controller: _serviceController,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  hintText: 'Describe the service you need...',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: (_isSending || _hasPendingRequest)
+                    ? null
+                    : _sendRequest,
+                icon: _isSending
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.send),
+                label: Text(
+                  _isSending
+                      ? 'Sending...'
+                      : _hasPendingRequest
+                      ? 'Request Pending'
+                      : 'Send Request',
+                ),
               ),
             ),
           ],
         ),
       ),
     );
-  }
-}
-
-// ---------------- Contact Launcher ----------------
-
-class ContactLauncher {
-  static String _normalize(String raw) {
-    var digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
-
-    if (digits.startsWith('00')) {
-      digits = digits.substring(2);
-    }
-
-    if (digits.startsWith('0')) {
-      digits = '20${digits.substring(1)}';
-    }
-
-    return digits;
-  }
-
-  static Future<bool> call(String phone) async {
-    if (phone.trim().isEmpty) {
-      return false;
-    }
-
-    final normalizedPhone = _normalize(phone);
-
-    if (normalizedPhone.isEmpty) {
-      return false;
-    }
-
-    final uri = Uri(scheme: 'tel', path: '+$normalizedPhone');
-
-    try {
-      return await launchUrl(uri);
-    } catch (_) {
-      return false;
-    }
-  }
-
-  static Future<bool> whatsApp(String phone) async {
-    if (phone.trim().isEmpty) {
-      return false;
-    }
-
-    final normalizedPhone = _normalize(phone);
-
-    if (normalizedPhone.isEmpty) {
-      return false;
-    }
-
-    final uri = Uri.parse('https://wa.me/$normalizedPhone');
-
-    try {
-      return await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {
-      return false;
-    }
   }
 }

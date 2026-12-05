@@ -75,6 +75,48 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
 
+  Future<bool> updateProfile({
+    required String name,
+    required String email,
+    required String phone,
+    required String area,
+    required String avatar,
+  }) async {
+    final currentState = state;
+
+    if (currentState is! AuthAuthenticated) return false;
+
+    try {
+      final users = await userApiService.getUsers();
+
+      final emailExists = users.any(
+        (user) =>
+            user.id != currentState.user.id &&
+            user.email.trim().toLowerCase() == email.trim().toLowerCase(),
+      );
+
+      if (emailExists) return false;
+
+      final updatedUser = currentState.user.copyWith(
+        name: name,
+        email: email,
+        phone: phone,
+        area: area,
+        avatar: avatar,
+      );
+
+      final result = await userApiService.updateUser(
+        updatedUser.id,
+        updatedUser.toJson(),
+      );
+
+      emit(AuthAuthenticated(result));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   void logOut() {
     emit(AuthInitial());
   }

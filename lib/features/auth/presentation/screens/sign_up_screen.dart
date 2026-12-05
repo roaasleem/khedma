@@ -7,6 +7,7 @@ import 'package:khedma/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:khedma/features/auth/presentation/cubit/auth_state.dart';
 import 'package:khedma/core/routes/app_routes.dart';
 import 'package:khedma/features/worker_registration/presentation/screens/worker_registration_screen.dart';
+import 'package:intl_phone_field/intl_phone_field.dart';
 
 class SignUpScreen extends StatefulWidget {
   final UserRole role;
@@ -21,6 +22,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final nameController = TextEditingController();
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
+  final phoneController = TextEditingController();
+  final areaController = TextEditingController();
 
   bool isPasswordVisible = false;
 
@@ -29,22 +32,56 @@ class _SignUpScreenState extends State<SignUpScreen> {
     nameController.dispose();
     emailController.dispose();
     passwordController.dispose();
+    phoneController.dispose();
+    areaController.dispose();
     super.dispose();
   }
 
   String? validateInputs() {
-    if (nameController.text.isEmpty ||
-        emailController.text.isEmpty ||
-        passwordController.text.isEmpty) {
+    final name = nameController.text.trim();
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+
+    if (name.isEmpty || email.isEmpty || password.isEmpty) {
       return 'Please fill all fields';
     }
 
-    if (!emailController.text.contains('@')) {
-      return 'Please enter a valid email';
+    if (widget.role == UserRole.customer &&
+        (phoneController.text.trim().isEmpty ||
+            areaController.text.trim().isEmpty)) {
+      return 'Please enter your phone number and area';
     }
 
-    if (passwordController.text.length < 8) {
+    final nameRegex = RegExp(r'^[A-Z][a-z]+\s+[A-Z][a-z]+$');
+
+    if (!nameRegex.hasMatch(name)) {
+      return 'Enter your first and last name, with the first letter of each word capitalized.';
+    }
+
+    final emailRegex = RegExp(r'^[\w.+-]+@[\w-]+\.[a-zA-Z]{2,}$');
+
+    if (!emailRegex.hasMatch(email)) {
+      return 'Please enter a valid email address';
+    }
+
+    if (password.length < 8) {
       return 'Password must be at least 8 characters';
+    }
+
+    if (!RegExp(r'[A-Z]').hasMatch(password)) {
+      return 'Password must contain an uppercase letter';
+    }
+
+    if (!RegExp(r'[a-z]').hasMatch(password)) {
+      return 'Password must contain a lowercase letter';
+    }
+
+    if (!RegExp(r'[0-9]').hasMatch(password)) {
+      return 'Password must contain a number';
+    }
+
+    if (!RegExp(r'[!@#$%^&*(),.?":{}|<>_\-+=]').hasMatch(password)) {
+      return 'Password must contain a special character';
     }
 
     return null;
@@ -53,9 +90,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
   void signUp() {
     final user = UserModel(
       id: '',
-      name: nameController.text,
-      email: emailController.text,
-      phone: '',
+      name: nameController.text.trim(),
+      email: emailController.text.trim(),
+      phone: widget.role == UserRole.customer
+          ? phoneController.text.trim()
+          : '',
+      area: widget.role == UserRole.customer ? areaController.text.trim() : '',
       avatar: '',
       password: passwordController.text,
       role: widget.role,
@@ -94,12 +134,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
             onPressed: () {
               Navigator.pop(context);
             },
-            icon: Icon(Icons.arrow_back),
+            icon: const Icon(Icons.arrow_back),
           ),
         ),
         body: SingleChildScrollView(
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -114,7 +154,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                 ),
 
-                SizedBox(height: 30),
+                const SizedBox(height: 30),
 
                 Text(
                   'Full name',
@@ -125,12 +165,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                 ),
 
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
 
                 TextField(
                   controller: nameController,
                   decoration: InputDecoration(
-                    hintText: 'Full name',
+                    hintText: 'First and last name',
                     hintStyle: TextStyle(
                       fontSize: 13,
                       color: AppColors.textSecondary,
@@ -158,7 +198,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                 ),
 
-                SizedBox(height: 20),
+                const SizedBox(height: 20),
 
                 Text(
                   'Email address',
@@ -169,7 +209,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                 ),
 
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
 
                 TextField(
                   controller: emailController,
@@ -201,7 +241,84 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                 ),
 
-                SizedBox(height: 20),
+                if (widget.role == UserRole.customer) ...[
+                  const SizedBox(height: 20),
+
+                  Text(
+                    'Phone Number',
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  IntlPhoneField(
+                    initialCountryCode: 'EG',
+                    disableLengthCheck: false,
+                    decoration: InputDecoration(
+                      hintText: 'Phone Number',
+                      filled: true,
+                      fillColor: AppColors.cardBackground,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: AppColors.border),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: AppColors.border),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: AppColors.primaryColor),
+                      ),
+                    ),
+                    onChanged: (phone) {
+                      phoneController.text = phone.completeNumber;
+                    },
+                  ),
+                  const SizedBox(height: 20),
+
+                  Text(
+                    'Area',
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  TextField(
+                    controller: areaController,
+                    decoration: InputDecoration(
+                      hintText: 'Enter your area',
+                      prefixIcon: Icon(
+                        Icons.location_on_outlined,
+                        color: AppColors.textSecondary,
+                      ),
+                      filled: true,
+                      fillColor: AppColors.cardBackground,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: AppColors.border),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: AppColors.border),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                        borderSide: BorderSide(color: AppColors.primaryColor),
+                      ),
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: 20),
 
                 Text(
                   'Password',
@@ -212,7 +329,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                 ),
 
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
 
                 TextField(
                   controller: passwordController,
@@ -257,11 +374,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                 ),
 
-                SizedBox(height: 210),
+                const SizedBox(height: 40),
 
                 BlocBuilder<AuthCubit, AuthState>(
                   builder: (context, state) {
-                    bool isLoading = state is AuthLoading;
+                    final isLoading = state is AuthLoading;
 
                     return SizedBox(
                       width: double.infinity,
@@ -270,7 +387,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         onPressed: isLoading
                             ? null
                             : () {
-                                String? errorMessage = validateInputs();
+                                final errorMessage = validateInputs();
+
                                 if (errorMessage != null) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(content: Text(errorMessage)),
@@ -280,8 +398,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
                                 }
                               },
                         child: isLoading
-                            ? CircularProgressIndicator(color: Colors.white)
-                            : Text('Create Account'),
+                            ? const CircularProgressIndicator(
+                                color: Colors.white,
+                              )
+                            : const Text('Create Account'),
                       ),
                     );
                   },

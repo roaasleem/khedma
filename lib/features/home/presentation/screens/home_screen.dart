@@ -15,6 +15,7 @@ import 'package:khedma/features/favorites/presentation/screens/favorites_screen.
 import 'package:khedma/features/customer_profile/presentation/screens/customer_profile_screen.dart';
 import 'package:khedma/features/favorites/presentation/widgets/favorite_button.dart';
 import 'package:khedma/features/worker_details/presentation/screens/worker_details_screen.dart';
+import 'package:khedma/core/models/service_request_model.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -25,6 +26,36 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int selectedIndex = 0;
+  bool _shouldShowRequest(ServiceRequestModel request) {
+    final status = request.status.toLowerCase();
+
+    if (status == 'pending') return true;
+
+    if (request.respondedAt == null || request.respondedAt!.isEmpty) {
+      return true;
+    }
+
+    final respondedAt = DateTime.tryParse(request.respondedAt!);
+
+    if (respondedAt == null) return true;
+
+    return DateTime.now().difference(respondedAt).inHours < 72;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+
+      final authState = context.read<AuthCubit>().state;
+
+      if (authState is AuthAuthenticated) {
+        context.read<HomeCubit>().getCustomerRequests(authState.user.id);
+      }
+    });
+  }
 
   final List<Widget> screens = [];
 
@@ -49,7 +80,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildServicesSection(),
+                        _buildMyRequestsSection(),
                         const SizedBox(height: 24),
                         _buildWorkersSection(),
                       ],
@@ -113,49 +144,194 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildServicesSection() {
-    final services = [
-      ('Plumber', Icons.plumbing),
-      ('Electrician', Icons.electrical_services),
-      ('Carpenter', Icons.handyman),
-      ('Painter', Icons.format_paint),
-      ('Maintenance', Icons.settings),
-    ];
-
+  Widget _buildMyRequestsSection() {
     return BlocBuilder<HomeCubit, HomeState>(
       builder: (context, state) {
-        final cubit = context.read<HomeCubit>();
+        if (state is! HomeLoaded) return const SizedBox.shrink();
+
+        final requests = state.requests.where(_shouldShowRequest).toList();
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Our services',
+              'My Requests',
               style: TextStyle(
-                color: AppColors.textPrimary,
-                fontSize: 16,
+                fontSize: 20,
                 fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary,
               ),
             ),
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 100,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: services.map((service) {
-                  final title = service.$1;
-                  final icon = service.$2;
+            const SizedBox(height: 14),
 
-                  return _ServiceItem(
-                    title: title,
-                    icon: icon,
-                    isSelected: cubit.selectedCategory == title,
-                    onTap: () {
-                      cubit.filterByCategory(title);
-                    },
-                  );
-                }).toList(),
+            if (requests.isEmpty)
+              const Text(
+                'You have no service requests yet.',
+                style: TextStyle(color: Colors.grey),
+              )
+            else
+              SizedBox(
+                height: 145,
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: requests.length,
+                  itemBuilder: (context, index) {
+                    final request = requests[index];
+
+                    Color statusColor;
+                    IconData statusIcon;
+
+                    switch (request.status.toLowerCase()) {
+                      case 'approved':
+                        statusColor = Colors.green;
+                        statusIcon = Icons.check_circle_outline;
+                        break;
+                      case 'rejected':
+                        statusColor = Colors.red;
+                        statusIcon = Icons.cancel_outlined;
+                        break;
+                      default:
+                        statusColor = Colors.orange;
+                        statusIcon = Icons.access_time;
+                    }
+
+                    return Container(
+                      width: 270,
+                      margin: const EdgeInsets.only(right: 12),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: Colors.grey.shade200),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.04),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: () => _showRequestDetails(context, request),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(9),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.primaryColor
+                                            .withValues(alpha: 0.1),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: const Icon(
+                                        Icons.home_repair_service_outlined,
+                                        color: AppColors.primaryColor,
+                                        size: 22,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: statusColor.withValues(
+                                          alpha: 0.1,
+                                        ),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            statusIcon,
+                                            size: 14,
+                                            color: statusColor,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            request.status.toUpperCase(),
+                                            style: TextStyle(
+                                              color: statusColor,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  request.workerName,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  request.service,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey.shade600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showRequestDetails(BuildContext context, ServiceRequestModel request) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Request Details'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Worker: ${request.workerName}'),
+              const SizedBox(height: 10),
+              Text('Service: ${request.service}'),
+              const SizedBox(height: 10),
+              Text('Status: ${request.status.toUpperCase()}'),
+              const SizedBox(height: 10),
+              Text('Customer: ${request.customerName}'),
+              const SizedBox(height: 10),
+              if (request.status.toLowerCase() == 'approved') ...[
+                const SizedBox(height: 10),
+                Text(
+                  'Worker Phone: ${request.workerPhone.isEmpty ? 'Not available' : request.workerPhone}',
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
             ),
           ],
         );
@@ -170,7 +346,7 @@ class _HomeScreenState extends State<HomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Top-rated professionals',
+              'Explore Professionals',
               style: TextStyle(
                 color: AppColors.textPrimary,
                 fontSize: 16,
@@ -358,6 +534,14 @@ class _WorkerCard extends StatelessWidget {
             builder: (context) => WorkerDetailsScreen(workerId: worker.id),
           ),
         );
+
+        final authState = context.read<AuthCubit>().state;
+
+        if (authState is AuthAuthenticated) {
+          await context.read<HomeCubit>().getCustomerRequests(
+            authState.user.id,
+          );
+        }
       },
       borderRadius: BorderRadius.circular(16),
       child: Container(

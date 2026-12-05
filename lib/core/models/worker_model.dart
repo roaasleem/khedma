@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:khedma/core/enums/worker_status.dart';
+import 'package:khedma/core/models/service_request_model.dart';
 
 class WorkerModel {
   final String id;
@@ -19,6 +20,7 @@ class WorkerModel {
   final bool isAvailable;
   final List<String> portfolioImages;
   final List<Map<String, dynamic>> reviews;
+  final List<ServiceRequestModel> serviceRequests;
 
   WorkerModel({
     required this.id,
@@ -37,6 +39,7 @@ class WorkerModel {
     required this.isAvailable,
     required this.portfolioImages,
     required this.reviews,
+    this.serviceRequests = const [],
   });
 
   factory WorkerModel.fromJson(Map<String, dynamic> json) {
@@ -54,6 +57,7 @@ class WorkerModel {
       rating: _doubleValue(json['rating']),
       avatar: _stringValue(json['avatar']),
       isAvailable: _boolValue(json['available']),
+      serviceRequests: _parseServiceRequests(json['serviceRequests']),
       status: WorkerStatus.values.firstWhere(
         (s) => s.name == _stringValue(json['status']).toLowerCase(),
         orElse: () => WorkerStatus.pending,
@@ -81,6 +85,9 @@ class WorkerModel {
       'available': isAvailable,
       'portfolioImages': portfolioImages,
       'reviews': reviews,
+      'serviceRequests': serviceRequests
+          .map((request) => request.toJson())
+          .toList(),
     };
   }
 
@@ -97,6 +104,22 @@ class WorkerModel {
     return decoded
         .whereType<Map>()
         .map((review) => Map<String, dynamic>.from(review))
+        .toList();
+  }
+
+  static List<ServiceRequestModel> _parseServiceRequests(dynamic value) {
+    if (value == null) return [];
+
+    final decoded = _decodeList(value);
+
+    if (decoded == null) return [];
+
+    return decoded
+        .whereType<Map>()
+        .map(
+          (request) =>
+              ServiceRequestModel.fromJson(Map<String, dynamic>.from(request)),
+        )
         .toList();
   }
 

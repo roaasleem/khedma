@@ -7,6 +7,7 @@ class UserModel {
   final String name;
   final String email;
   final String phone;
+  final String area;
   final String avatar;
   final String password;
   final UserRole role;
@@ -17,6 +18,7 @@ class UserModel {
     required this.name,
     required this.email,
     required this.phone,
+    required this.area,
     required this.avatar,
     required this.password,
     required this.role,
@@ -29,6 +31,7 @@ class UserModel {
       name: _stringValue(json['name']),
       email: _stringValue(json['email']),
       phone: _stringValue(json['phone']),
+      area: _stringValue(json['area']),
       avatar: _stringValue(json['avatar']),
       password: _stringValue(json['password']),
       role: UserRole.values.firstWhere(
@@ -39,13 +42,21 @@ class UserModel {
     );
   }
 
-  UserModel copyWith({List<String>? favorites}) {
+  UserModel copyWith({
+    String? name,
+    String? email,
+    String? phone,
+    String? area,
+    String? avatar,
+    List<String>? favorites,
+  }) {
     return UserModel(
       id: id,
-      name: name,
-      email: email,
-      phone: phone,
-      avatar: avatar,
+      name: name ?? this.name,
+      email: email ?? this.email,
+      phone: phone ?? this.phone,
+      area: area ?? this.area,
+      avatar: avatar ?? this.avatar,
       password: password,
       role: role,
       favorites: favorites ?? this.favorites,
@@ -73,6 +84,7 @@ class UserModel {
       'name': name,
       'email': email,
       'phone': phone,
+      'area': area,
       'avatar': avatar,
       'password': password,
       'role': role.name,

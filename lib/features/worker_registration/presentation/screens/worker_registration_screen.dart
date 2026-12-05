@@ -6,6 +6,7 @@ import 'package:khedma/features/worker_registration/presentation/cubit/worker_re
 import 'package:khedma/features/worker_registration/presentation/cubit/worker_registration_state.dart';
 import 'package:khedma/core/models/user_model.dart';
 import 'package:khedma/core/routes/app_routes.dart';
+import 'package:intl_phone_field/intl_phone_field.dart';
 
 import 'dart:io';
 
@@ -20,7 +21,6 @@ class WorkerRegistrationScreen extends StatefulWidget {
 }
 
 class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
-  final nameController = TextEditingController();
   final specialtyController = TextEditingController();
   final experienceController = TextEditingController();
   final bioController = TextEditingController();
@@ -32,14 +32,7 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
   final ImagePicker picker = ImagePicker();
 
   @override
-  void initState() {
-    super.initState();
-    nameController.text = widget.user.name;
-  }
-
-  @override
   void dispose() {
-    nameController.dispose();
     specialtyController.dispose();
     experienceController.dispose();
     bioController.dispose();
@@ -63,7 +56,7 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
   void submitWorker(BuildContext context) {
     final workerData = {
       'userId': widget.user.id,
-      'name': nameController.text.trim(),
+      'name': widget.user.name,
       'job': selectedProfession ?? '',
       'specialty': '',
       'experience': int.tryParse(experienceController.text) ?? 0,
@@ -224,17 +217,6 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
                         padding: EdgeInsets.fromLTRB(20, 0, 20, 24),
                         child: Column(
                           children: [
-                            buildTextField(
-                              label: 'Full Name',
-                              hint: 'Enter your full name',
-                              controller: nameController,
-                              prefixIcon: Image.asset(
-                                'assets/icons/user-round (1).png',
-                                width: 18,
-                                height: 18,
-                              ),
-                            ),
-                            SizedBox(height: 16),
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -326,17 +308,35 @@ class _WorkerRegistrationScreenState extends State<WorkerRegistrationScreen> {
                               controller: areaController,
                             ),
 
-                            SizedBox(height: 16),
-                            buildTextField(
-                              label: 'Phone Number',
-                              hint: 'Enter your phone number',
-                              controller: phoneController,
-                              keyboardType: TextInputType.phone,
-                              prefixIcon: Image.asset(
-                                'assets/icons/phone.png',
-                                width: 18,
-                                height: 18,
+                            IntlPhoneField(
+                              initialCountryCode: 'EG',
+                              disableLengthCheck: false,
+                              decoration: InputDecoration(
+                                hintText: 'Phone Number',
+                                filled: true,
+                                fillColor: AppColors.cardBackground,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(
+                                    color: AppColors.border,
+                                  ),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(
+                                    color: AppColors.border,
+                                  ),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide(
+                                    color: AppColors.primaryColor,
+                                  ),
+                                ),
                               ),
+                              onChanged: (phone) {
+                                phoneController.text = phone.completeNumber;
+                              },
                             ),
                             SizedBox(height: 14),
                             SizedBox(
