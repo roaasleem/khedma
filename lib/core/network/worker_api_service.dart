@@ -133,9 +133,18 @@ class WorkerApiService {
         final status = request.status.toLowerCase();
 
         // Rejected requests are hidden from the customer.
-        if (status == 'rejected') {
-          return false;
-        }
+        // Rejected requests remain visible for 3 days.
+if (status == 'rejected') {
+  final respondedAt = DateTime.tryParse(
+    request.respondedAt ?? '',
+  );
+
+  if (respondedAt == null) {
+    return true;
+  }
+
+  return now.difference(respondedAt).inDays < 3;
+}
 
         // Pending requests remain visible.
         if (status == 'pending') {
