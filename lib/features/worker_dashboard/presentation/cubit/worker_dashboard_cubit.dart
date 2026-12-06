@@ -1,3 +1,4 @@
+
 import 'dart:async';
 
 import 'package:dio/dio.dart';
@@ -18,6 +19,7 @@ class WorkerDashboardCubit extends Cubit<WorkerDashboardState> {
   bool _isFetching = false;
   bool _isUpdating = false;
 
+  // Get worker data using the logged-in user's ID.
   Future<void> getWorkerDataByUserId(String userId) async {
     try {
       emit(WorkerDashboardLoading());
@@ -33,6 +35,8 @@ class WorkerDashboardCubit extends Cubit<WorkerDashboardState> {
         return;
       }
 
+      // Prefer the approved worker profile.
+      // If none is approved, use the first available profile.
       final worker = userWorkers.firstWhere(
         (worker) => worker.status == WorkerStatus.approved,
         orElse: () => userWorkers.first,
@@ -44,17 +48,22 @@ class WorkerDashboardCubit extends Cubit<WorkerDashboardState> {
     }
   }
 
+  // Get worker data and start automatic refreshing.
   Future<void> getWorkerData(String id) async {
     _workerId = id;
     _refreshTimer?.cancel();
 
     await _fetchWorkerData(id, showLoading: true);
 
-    _refreshTimer = Timer.periodic(const Duration(seconds: 10), (timer) {
-      _fetchWorkerData(id, showLoading: false);
-    });
+    _refreshTimer = Timer.periodic(
+      const Duration(seconds: 10),
+      (timer) {
+        _fetchWorkerData(id, showLoading: false);
+      },
+    );
   }
 
+  // Retry fetching worker data.
   void retry() {
     final id = _workerId;
 
@@ -63,7 +72,11 @@ class WorkerDashboardCubit extends Cubit<WorkerDashboardState> {
     }
   }
 
-  Future<void> _fetchWorkerData(String id, {required bool showLoading}) async {
+  // Fetch the latest worker data.
+  Future<void> _fetchWorkerData(
+    String id, {
+    required bool showLoading,
+  }) async {
     if (_isFetching || _isUpdating) return;
 
     _isFetching = true;
@@ -84,6 +97,7 @@ class WorkerDashboardCubit extends Cubit<WorkerDashboardState> {
     }
   }
 
+  // Update worker profile using partial changes.
   Future<bool> updateWorkerProfile(
     String id,
     Map<String, dynamic> changes,
@@ -93,17 +107,55 @@ class WorkerDashboardCubit extends Cubit<WorkerDashboardState> {
     _isUpdating = true;
 
     try {
-      final updatedWorker = await workerApiService.updateWorker(id, changes);
+      final updatedWorker = await workerApiService.updateWorker(
+        id,
+        changes,
+      );
 
       emit(WorkerDashboardSuccess(updatedWorker));
       return true;
-    } catch (_) {
+    } catch (e) {
       return false;
     } finally {
       _isUpdating = false;
     }
   }
 
+  // Approve or reject a customer service request.
+  Future<bool> respondToServiceRequest({
+    required String requestId,
+    required String status,
+  }) async {
+    final workerId = _workerId;
+
+    if (workerId == null || _isUpdating || _isFetching) {
+      return false;
+    }
+
+    if (status != 'approved' && status != 'rejected') {
+      return false;
+    }
+
+    _isUpdating = true;
+
+    try {
+      final updatedWorker =
+          await workerApiService.respondToServiceRequest(
+        workerId: workerId,
+        requestId: requestId,
+        status: status,
+      );
+
+      emit(WorkerDashboardSuccess(updatedWorker));
+      return true;
+    } catch (e) {
+      return false;
+    } finally {
+      _isUpdating = false;
+    }
+  }
+
+  // Convert technical errors into user-friendly messages.
   String _friendlyError(Object e) {
     if (e is DioException) {
       switch (e.type) {

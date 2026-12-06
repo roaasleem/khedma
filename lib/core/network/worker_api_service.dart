@@ -1,3 +1,4 @@
+
 import 'package:khedma/core/models/worker_model.dart';
 import 'package:khedma/core/models/service_request_model.dart';
 
@@ -7,6 +8,7 @@ class WorkerApiService {
   Future<List<WorkerModel>> getWorkers() async {
     final response = await ApiClient.dio.get('/workers');
     final data = response.data;
+
     if (data is! List) {
       throw const FormatException(
         'Expected the workers response to be a list.',
@@ -32,7 +34,6 @@ class WorkerApiService {
     }
 
     final workers = await getWorkers();
-
     final alreadyExists = workers.any((worker) => worker.userId == userId);
 
     if (alreadyExists) {
@@ -56,6 +57,7 @@ class WorkerApiService {
     return WorkerModel.fromJson(_asJsonMap(response.data));
   }
 
+  // Add a service request.
   Future<void> addServiceRequest(
     String workerId,
     ServiceRequestModel request,
@@ -65,24 +67,39 @@ class WorkerApiService {
     final updatedRequests = [...worker.serviceRequests, request];
 
     await updateWorker(workerId, {
-      'serviceRequests': updatedRequests
-          .map((request) => request.toJson())
-          .toList(),
+      'serviceRequests':
+          updatedRequests.map((request) => request.toJson()).toList(),
     });
   }
 
+  // Update a service request status.
   Future<void> updateServiceRequestStatus(
     String workerId,
     String requestId,
     String status,
   ) async {
+    if (status != 'approved' && status != 'rejected') {
+      throw ArgumentError(
+        'Request status must be approved or rejected.',
+      );
+    }
+
     final worker = await getWorkerById(workerId);
+
+    final requestExists = worker.serviceRequests.any(
+      (request) => request.id == requestId,
+    );
+
+    if (!requestExists) {
+      throw Exception('Service request not found.');
+    }
 
     final updatedRequests = worker.serviceRequests.map((request) {
       if (request.id == requestId) {
         return ServiceRequestModel(
           id: request.id,
           workerName: request.workerName,
+          workerPhone: request.workerPhone,
           customerId: request.customerId,
           customerName: request.customerName,
           customerPhone: request.customerPhone,
@@ -97,12 +114,12 @@ class WorkerApiService {
     }).toList();
 
     await updateWorker(workerId, {
-      'serviceRequests': updatedRequests
-          .map((request) => request.toJson())
-          .toList(),
+      'serviceRequests':
+          updatedRequests.map((request) => request.toJson()).toList(),
     });
   }
 
+  // Get customer requests without deleting them from the worker's data.
   Future<List<ServiceRequestModel>> getCustomerRequests(
     String customerId,
   ) async {
@@ -112,45 +129,73 @@ class WorkerApiService {
     final List<ServiceRequestModel> customerRequests = [];
 
     for (final worker in workers) {
-      final updatedRequests = worker.serviceRequests.where((request) {
-        if (request.status.toLowerCase() == 'pending') {
+      final visibleRequests = worker.serviceRequests.where((request) {
+        final status = request.status.toLowerCase();
+
+        // Rejected requests are hidden from the customer.
+        if (status == 'rejected') {
+          return false;
+        }
+
+        // Pending requests remain visible.
+        if (status == 'pending') {
           return true;
         }
 
-        final respondedAt = DateTime.tryParse(request.respondedAt ?? '');
+        // Approved requests remain visible for 3 days.
+        if (status == 'approved') {
+          final respondedAt = DateTime.tryParse(
+            request.respondedAt ?? '',
+          );
 
-        if (respondedAt == null) {
-          return true;
+          if (respondedAt == null) {
+            return true;
+          }
+
+          return now.difference(respondedAt).inDays < 3;
         }
 
-        final isExpired = now.difference(respondedAt).inDays >= 3;
-
-        return !isExpired;
-      }).toList();
-
-      if (updatedRequests.length != worker.serviceRequests.length) {
-        await updateWorker(worker.id, {
-          'serviceRequests': updatedRequests
-              .map((request) => request.toJson())
-              .toList(),
-        });
-      }
+        return false;
+      });
 
       customerRequests.addAll(
-        updatedRequests.where((request) => request.customerId == customerId),
+        visibleRequests.where(
+          (request) => request.customerId == customerId,
+        ),
       );
     }
 
     return customerRequests;
   }
 
-  Map<String, dynamic> _asJsonMap(dynamic value) {
-    if (value is Map<String, dynamic>) return value;
-    if (value is Map) return Map<String, dynamic>.from(value);
-    throw const FormatException('Expected a worker response object.');
+  // Worker dashboard: approve or reject a request.
+  Future<WorkerModel> respondToServiceRequest({
+    required String workerId,
+    required String requestId,
+    required String status,
+  }) async {
+    await updateServiceRequestStatus(
+      workerId,
+      requestId,
+      status,
+    );
+
+    return getWorkerById(workerId);
   }
 
   Future<void> deleteWorker(String id) async {
     await ApiClient.dio.delete('/workers/$id');
+  }
+
+  Map<String, dynamic> _asJsonMap(dynamic value) {
+    if (value is Map<String, dynamic>) return value;
+
+    if (value is Map) {
+      return Map<String, dynamic>.from(value);
+    }
+
+    throw const FormatException(
+      'Expected a worker response object.',
+    );
   }
 }
