@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:khedma/core/theme/app_colors.dart';
 import 'package:khedma/core/models/worker_model.dart';
+import 'package:khedma/core/models/service_request_model.dart';
 
 import 'package:khedma/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:khedma/features/auth/presentation/cubit/auth_state.dart';
@@ -15,7 +16,6 @@ import 'package:khedma/features/favorites/presentation/screens/favorites_screen.
 import 'package:khedma/features/customer_profile/presentation/screens/customer_profile_screen.dart';
 import 'package:khedma/features/favorites/presentation/widgets/favorite_button.dart';
 import 'package:khedma/features/worker_details/presentation/screens/worker_details_screen.dart';
-import 'package:khedma/core/models/service_request_model.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -26,6 +26,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int selectedIndex = 0;
+
   bool _shouldShowRequest(ServiceRequestModel request) {
     final status = request.status.toLowerCase();
 
@@ -163,7 +164,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             const SizedBox(height: 14),
-
             if (requests.isEmpty)
               const Text(
                 'You have no service requests yet.',
@@ -374,29 +374,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  IconData _getWorkerIcon(String profession) {
-    switch (profession.toLowerCase()) {
-      case 'plumber':
-      case 'plumb':
-        return Icons.plumbing;
-
-      case 'electrician':
-        return Icons.electrical_services;
-
-      case 'carpenter':
-        return Icons.handyman;
-
-      case 'painter':
-        return Icons.format_paint;
-
-      case 'maintenance':
-        return Icons.settings;
-
-      default:
-        return Icons.person;
-    }
-  }
-
   Widget _buildBottomNavigation() {
     final items = [
       (Icons.home_outlined, 'Home'),
@@ -463,62 +440,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _ServiceItem extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  final VoidCallback onTap;
-  final bool isSelected;
-
-  const _ServiceItem({
-    required this.title,
-    required this.icon,
-    required this.onTap,
-    required this.isSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 75,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Column(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? AppColors.primaryColor
-                    : AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(
-                icon,
-                color: isSelected ? Colors.white : AppColors.primaryColor,
-                size: 22,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 10,
-                color: isSelected
-                    ? AppColors.primaryColor
-                    : AppColors.textPrimary,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _WorkerCard extends StatelessWidget {
   final WorkerModel worker;
 
@@ -528,6 +449,9 @@ class _WorkerCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: () async {
+        final homeCubit = context.read<HomeCubit>();
+        final authState = context.read<AuthCubit>().state;
+
         await Navigator.push(
           context,
           MaterialPageRoute(
@@ -535,12 +459,14 @@ class _WorkerCard extends StatelessWidget {
           ),
         );
 
-        final authState = context.read<AuthCubit>().state;
+        if (!context.mounted) return;
 
+        // Refresh workers to get the latest ratings and reviews.
+        await homeCubit.getWorkers();
+
+        // Refresh customer requests.
         if (authState is AuthAuthenticated) {
-          await context.read<HomeCubit>().getCustomerRequests(
-            authState.user.id,
-          );
+          await homeCubit.getCustomerRequests(authState.user.id);
         }
       },
       borderRadius: BorderRadius.circular(16),
