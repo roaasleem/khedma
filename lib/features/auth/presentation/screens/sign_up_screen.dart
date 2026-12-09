@@ -116,7 +116,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
         if (state is AuthAuthenticated) {
           if (widget.role == UserRole.worker) {
-            Navigator.pushReplacement(
+            Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (context) =>
