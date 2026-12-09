@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -150,7 +151,15 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context, state) {
         if (state is! HomeLoaded) return const SizedBox.shrink();
 
-        final requests = state.requests.where(_shouldShowRequest).toList();
+        final requests = state.requests
+            .where(_shouldShowRequest)
+            .toList()
+          ..sort((a, b) {
+            final firstId = int.tryParse(a.id) ?? 0;
+            final secondId = int.tryParse(b.id) ?? 0;
+
+            return secondId.compareTo(firstId);
+          });
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -359,15 +368,15 @@ class _HomeScreenState extends State<HomeScreen> {
             else if (state is HomeError)
               Center(child: Text(state.message))
             else if (state is HomeLoaded)
-              if (state.workers.isEmpty)
-                const Center(child: Text('No workers available'))
-              else
-                ...state.workers.map(
-                  (worker) => Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: _WorkerCard(worker: worker),
+                if (state.workers.isEmpty)
+                  const Center(child: Text('No workers available'))
+                else
+                  ...state.workers.map(
+                        (worker) => Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: _WorkerCard(worker: worker),
+                    ),
                   ),
-                ),
           ],
         );
       },
@@ -487,17 +496,17 @@ class _WorkerCard extends StatelessWidget {
                 child: worker.avatar.trim().isEmpty
                     ? const Icon(Icons.person, color: AppColors.primaryColor)
                     : Image.network(
-                        worker.avatar,
-                        width: 54,
-                        height: 54,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return const Icon(
-                            Icons.person,
-                            color: AppColors.primaryColor,
-                          );
-                        },
-                      ),
+                  worker.avatar,
+                  width: 54,
+                  height: 54,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return const Icon(
+                      Icons.person,
+                      color: AppColors.primaryColor,
+                    );
+                  },
+                ),
               ),
             ),
             const SizedBox(width: 12),

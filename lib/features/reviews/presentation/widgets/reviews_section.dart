@@ -1,7 +1,9 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:khedma/core/models/review_model.dart';
+import 'package:khedma/core/models/service_request_model.dart';
 import 'package:khedma/core/theme/app_colors.dart';
 import 'package:khedma/features/reviews/presentation/cubit/reviews_cubit.dart';
 import 'package:khedma/features/reviews/presentation/cubit/reviews_state.dart';
@@ -10,12 +12,14 @@ class ReviewsSection extends StatefulWidget {
   final String workerId;
   final String customerId;
   final String customerName;
+  final List<ServiceRequestModel> approvedServiceRequests;
 
   const ReviewsSection({
     super.key,
     required this.workerId,
     required this.customerId,
     required this.customerName,
+    required this.approvedServiceRequests,
   });
 
   @override
@@ -23,11 +27,13 @@ class ReviewsSection extends StatefulWidget {
 }
 
 class _ReviewsSectionState extends State<ReviewsSection> {
-  final TextEditingController _commentController = TextEditingController();
+  final TextEditingController _commentController =
+  TextEditingController();
 
   double _selectedRating = 0;
   bool _showForm = false;
   bool _isSubmitting = false;
+  String? _selectedServiceRequestId;
 
   @override
   void dispose() {
@@ -46,11 +52,14 @@ class _ReviewsSectionState extends State<ReviewsSection> {
               _isSubmitting = false;
               _showForm = false;
               _selectedRating = 0;
+              _selectedServiceRequestId = null;
               _commentController.clear();
             });
 
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Review added successfully')),
+              const SnackBar(
+                content: Text('Review added successfully'),
+              ),
             );
           }
 
@@ -59,8 +68,9 @@ class _ReviewsSectionState extends State<ReviewsSection> {
               _isSubmitting = false;
             });
 
-            ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(state.message)));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(state.message)),
+            );
           }
 
           if (state is ReviewsError && _isSubmitting) {
@@ -68,13 +78,16 @@ class _ReviewsSectionState extends State<ReviewsSection> {
               _isSubmitting = false;
             });
 
-            ScaffoldMessenger.of(context)
-                .showSnackBar(SnackBar(content: Text(state.message)));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(state.message)),
+            );
           }
         },
         builder: (context, state) {
           if (state is ReviewsLoading || state is ReviewsInitial) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
           }
 
           if (state is ReviewsError) {
@@ -84,7 +97,9 @@ class _ReviewsSectionState extends State<ReviewsSection> {
                 const SizedBox(height: 8),
                 ElevatedButton(
                   onPressed: () {
-                    context.read<ReviewsCubit>().loadReviews(widget.workerId);
+                    context
+                        .read<ReviewsCubit>()
+                        .loadReviews(widget.workerId);
                   },
                   child: const Text('Retry'),
                 ),
@@ -114,11 +129,37 @@ class _ReviewsSectionState extends State<ReviewsSection> {
     );
   }
 
+  List<ServiceRequestModel> _getAvailableRequests(
+      List<ReviewModel> reviews,
+      ) {
+    final reviewedRequestIds = reviews
+        .map((review) => review.serviceRequestId)
+        .toSet();
+
+    return widget.approvedServiceRequests.where((request) {
+      return request.customerId == widget.customerId &&
+          request.status.toLowerCase() == 'approved' &&
+          request.id.isNotEmpty &&
+          !reviewedRequestIds.contains(request.id);
+    }).toList();
+  }
+
   Widget _buildReviewsContent(
-    BuildContext context,
-    List<ReviewModel> reviews,
-    double averageRating,
-  ) {
+      BuildContext context,
+      List<ReviewModel> reviews,
+      double averageRating,
+      ) {
+    final availableRequests = _getAvailableRequests(reviews);
+
+    final selectedRequestId =
+    availableRequests.any(
+          (request) => request.id == _selectedServiceRequestId,
+    )
+        ? _selectedServiceRequestId
+        : (availableRequests.isNotEmpty
+        ? availableRequests.first.id
+        : null);
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -141,7 +182,11 @@ class _ReviewsSectionState extends State<ReviewsSection> {
           const SizedBox(height: 16),
           Row(
             children: [
-              const Icon(Icons.star, color: Colors.amber, size: 30),
+              const Icon(
+                Icons.star,
+                color: Colors.amber,
+                size: 30,
+              ),
               const SizedBox(width: 8),
               Text(
                 averageRating.toStringAsFixed(1),
@@ -153,7 +198,9 @@ class _ReviewsSectionState extends State<ReviewsSection> {
               const SizedBox(width: 8),
               Text(
                 '(${reviews.length} reviews)',
-                style: const TextStyle(color: AppColors.textSecondary),
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                ),
               ),
             ],
           ),
@@ -173,7 +220,7 @@ class _ReviewsSectionState extends State<ReviewsSection> {
             )
           else
             ...reviews.map(
-              (review) => Container(
+                  (review) => Container(
                 margin: const EdgeInsets.only(bottom: 16),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -194,7 +241,7 @@ class _ReviewsSectionState extends State<ReviewsSection> {
                     Row(
                       children: List.generate(
                         5,
-                        (index) => Icon(
+                            (index) => Icon(
                           index < review.rating
                               ? Icons.star
                               : Icons.star_border,
@@ -206,54 +253,108 @@ class _ReviewsSectionState extends State<ReviewsSection> {
                     const SizedBox(height: 8),
                     Text(
                       review.comment,
-                      style: const TextStyle(color: AppColors.textSecondary),
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: _isSubmitting
-                  ? null
-                  : () {
-                      setState(() {
-                        _showForm = !_showForm;
-                      });
-                    },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryColor,
-                foregroundColor: AppColors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
+          if (widget.customerId.isNotEmpty &&
+              availableRequests.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _isSubmitting
+                    ? null
+                    : () {
+                  setState(() {
+                    _showForm = !_showForm;
+                  });
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryColor,
+                  foregroundColor: AppColors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: const Text('Add Review'),
+              ),
+            ),
+          ] else if (widget.customerId.isNotEmpty) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                'You have no approved service requests available for review.',
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ),
+          ],
+          if (_showForm && availableRequests.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            const Text(
+              'Select Service Request',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              value: selectedRequestId,
+              isExpanded: true,
+              decoration: InputDecoration(
+                border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              child: const Text('Add Review'),
+              items: availableRequests.map((request) {
+                return DropdownMenuItem<String>(
+                  value: request.id,
+                  child: Text(
+                    request.service,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                );
+              }).toList(),
+              onChanged: _isSubmitting
+                  ? null
+                  : (value) {
+                setState(() {
+                  _selectedServiceRequestId = value;
+                });
+              },
             ),
-          ),
-          if (_showForm) ...[
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
             const Text(
               'Your Rating',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+              ),
             ),
             const SizedBox(height: 8),
             Row(
               children: List.generate(
                 5,
-                (index) => IconButton(
+                    (index) => IconButton(
                   onPressed: _isSubmitting
                       ? null
                       : () {
-                          setState(() {
-                            _selectedRating = index + 1.0;
-                          });
-                        },
+                    setState(() {
+                      _selectedRating = index + 1.0;
+                    });
+                  },
                   icon: Icon(
-                    index < _selectedRating ? Icons.star : Icons.star_border,
+                    index < _selectedRating
+                        ? Icons.star
+                        : Icons.star_border,
                     color: Colors.amber,
                     size: 32,
                   ),
@@ -276,13 +377,20 @@ class _ReviewsSectionState extends State<ReviewsSection> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _isSubmitting ? null : () => _submitReview(context),
+                onPressed: _isSubmitting
+                    ? null
+                    : () => _submitReview(
+                  context,
+                  selectedRequestId,
+                ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.primaryColor,
                   foregroundColor: AppColors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                child: Text(_isSubmitting ? 'Submitting...' : 'Submit'),
+                child: Text(
+                  _isSubmitting ? 'Submitting...' : 'Submit',
+                ),
               ),
             ),
           ],
@@ -291,12 +399,28 @@ class _ReviewsSectionState extends State<ReviewsSection> {
     );
   }
 
-  void _submitReview(BuildContext context) {
+  void _submitReview(
+      BuildContext context,
+      String? serviceRequestId,
+      ) {
     final comment = _commentController.text.trim();
+
+    if (serviceRequestId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select a service request'),
+        ),
+      );
+      return;
+    }
 
     if (_selectedRating == 0 || comment.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select stars and write a review')),
+        const SnackBar(
+          content: Text(
+            'Please select stars and write a review',
+          ),
+        ),
       );
       return;
     }
@@ -307,6 +431,7 @@ class _ReviewsSectionState extends State<ReviewsSection> {
 
     context.read<ReviewsCubit>().addReview(
       workerId: widget.workerId,
+      serviceRequestId: serviceRequestId,
       customerId: widget.customerId,
       customerName: widget.customerName,
       rating: _selectedRating,
