@@ -1,8 +1,10 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'package:khedma/core/models/worker_model.dart';
 import 'package:khedma/core/network/worker_api_service.dart';
+import 'package:khedma/core/models/service_request_model.dart';
 
 import 'package:khedma/features/auth/presentation/cubit/auth_cubit.dart';
 import 'package:khedma/features/auth/presentation/cubit/auth_state.dart';
@@ -12,7 +14,6 @@ import 'package:khedma/features/reviews/presentation/widgets/reviews_section.dar
 
 import 'package:khedma/features/worker_details/presentation/cubit/worker_details_cubit.dart';
 import 'package:khedma/features/worker_details/presentation/cubit/worker_details_state.dart';
-import 'package:khedma/core/models/service_request_model.dart';
 
 class WorkerDetailsScreen extends StatelessWidget {
   final String workerId;
@@ -43,7 +44,9 @@ class _WorkerDetailsView extends StatelessWidget {
           appBar: AppBar(
             title: const Text('Professional profile'),
             centerTitle: false,
-            actions: [if (loaded != null) FavoriteButton(worker: loaded)],
+            actions: [
+              if (loaded != null) FavoriteButton(worker: loaded),
+            ],
           ),
           body: switch (state) {
             WorkerDetailsLoading() => const Center(
@@ -90,7 +93,14 @@ class _WorkerDetailsView extends StatelessWidget {
               return ReviewsSection(
                 workerId: worker.id,
                 customerId: isAuthenticated ? authState.user.id : '',
-                customerName: isAuthenticated ? authState.user.name : 'Guest',
+                customerName:
+                isAuthenticated ? authState.user.name : 'Guest',
+                approvedServiceRequests: worker.serviceRequests
+                    .where(
+                      (request) =>
+                  request.status.toLowerCase() == 'approved',
+                )
+                    .toList(),
               );
             },
           ),
@@ -105,7 +115,11 @@ class _Message extends StatelessWidget {
   final String text;
   final VoidCallback? onRetry;
 
-  const _Message({required this.icon, required this.text, this.onRetry});
+  const _Message({
+    required this.icon,
+    required this.text,
+    this.onRetry,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -120,7 +134,10 @@ class _Message extends StatelessWidget {
             Text(text, textAlign: TextAlign.center),
             if (onRetry != null) ...[
               const SizedBox(height: 12),
-              FilledButton(onPressed: onRetry, child: const Text('Try again')),
+              FilledButton(
+                onPressed: onRetry,
+                child: const Text('Try again'),
+              ),
             ],
           ],
         ),
@@ -153,31 +170,31 @@ class WorkerHeaderCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 child: worker.avatar.isEmpty
                     ? Container(
-                        width: 72,
-                        height: 72,
-                        color: theme.colorScheme.primary.withOpacity(0.1),
-                        child: Icon(
-                          Icons.person,
-                          color: theme.colorScheme.primary,
-                        ),
-                      )
+                  width: 72,
+                  height: 72,
+                  color: theme.colorScheme.primary.withOpacity(0.1),
+                  child: Icon(
+                    Icons.person,
+                    color: theme.colorScheme.primary,
+                  ),
+                )
                     : Image.network(
-                        worker.avatar,
-                        width: 72,
-                        height: 72,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Container(
-                            width: 72,
-                            height: 72,
-                            color: theme.colorScheme.primary.withOpacity(0.1),
-                            child: Icon(
-                              Icons.person,
-                              color: theme.colorScheme.primary,
-                            ),
-                          );
-                        },
+                  worker.avatar,
+                  width: 72,
+                  height: 72,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      width: 72,
+                      height: 72,
+                      color: theme.colorScheme.primary.withOpacity(0.1),
+                      child: Icon(
+                        Icons.person,
+                        color: theme.colorScheme.primary,
                       ),
+                    );
+                  },
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -198,11 +215,17 @@ class WorkerHeaderCard extends StatelessWidget {
                       ),
                     ),
                     if (worker.specialty.trim().isNotEmpty)
-                      Text(worker.specialty, style: theme.textTheme.bodySmall),
+                      Text(
+                        worker.specialty,
+                        style: theme.textTheme.bodySmall,
+                      ),
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        const Icon(Icons.location_on_outlined, size: 14),
+                        const Icon(
+                          Icons.location_on_outlined,
+                          size: 14,
+                        ),
                         const SizedBox(width: 2),
                         Expanded(
                           child: Text(
@@ -227,7 +250,10 @@ class WorkerHeaderCard extends StatelessWidget {
                     : '${worker.rating.toStringAsFixed(1)} / 5',
                 label: '${worker.reviews.length} reviews',
               ),
-              _Stat(value: '${worker.experience} years', label: 'Experience'),
+              _Stat(
+                value: '${worker.experience} years',
+                label: 'Experience',
+              ),
             ],
           ),
           if (worker.bio.trim().isNotEmpty) ...[
@@ -239,7 +265,10 @@ class WorkerHeaderCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-            Text(worker.bio, style: theme.textTheme.bodyMedium),
+            Text(
+              worker.bio,
+              style: theme.textTheme.bodyMedium,
+            ),
           ],
         ],
       ),
@@ -251,7 +280,10 @@ class _Stat extends StatelessWidget {
   final String value;
   final String label;
 
-  const _Stat({required this.value, required this.label});
+  const _Stat({
+    required this.value,
+    required this.label,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -268,7 +300,10 @@ class _Stat extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          Text(label, style: theme.textTheme.bodySmall),
+          Text(
+            label,
+            style: theme.textTheme.bodySmall,
+          ),
         ],
       ),
     );
@@ -285,7 +320,8 @@ class ServiceRequestBar extends StatefulWidget {
 }
 
 class _ServiceRequestBarState extends State<ServiceRequestBar> {
-  final TextEditingController _serviceController = TextEditingController();
+  final TextEditingController _serviceController =
+  TextEditingController();
 
   bool _isSending = false;
   bool _hasPendingRequest = false;
@@ -293,7 +329,6 @@ class _ServiceRequestBarState extends State<ServiceRequestBar> {
   @override
   void initState() {
     super.initState();
-
     _checkPendingRequest();
   }
 
@@ -302,8 +337,8 @@ class _ServiceRequestBarState extends State<ServiceRequestBar> {
 
     if (authState is AuthAuthenticated) {
       _hasPendingRequest = widget.worker.serviceRequests.any(
-        (request) =>
-            request.customerId == authState.user.id &&
+            (request) =>
+        request.customerId == authState.user.id &&
             request.status.toLowerCase() == 'pending',
       );
     }
@@ -322,7 +357,9 @@ class _ServiceRequestBarState extends State<ServiceRequestBar> {
 
     if (description.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please describe the service you need.')),
+        const SnackBar(
+          content: Text('Please describe the service you need.'),
+        ),
       );
       return;
     }
@@ -330,8 +367,9 @@ class _ServiceRequestBarState extends State<ServiceRequestBar> {
     final authState = context.read<AuthCubit>().state;
 
     if (authState is! AuthAuthenticated) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Please login first.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please login first.')),
+      );
       return;
     }
 
@@ -348,7 +386,8 @@ class _ServiceRequestBarState extends State<ServiceRequestBar> {
       service: description,
     );
 
-    final success = await context.read<WorkerDetailsCubit>().sendServiceRequest(
+    final success =
+    await context.read<WorkerDetailsCubit>().sendServiceRequest(
       workerId: widget.worker.id,
       request: request,
     );
@@ -397,7 +436,10 @@ class _ServiceRequestBarState extends State<ServiceRequestBar> {
                 child: const Text(
                   'You already have a pending request with this professional.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.deepOrange, fontSize: 13),
+                  style: TextStyle(
+                    color: Colors.deepOrange,
+                    fontSize: 13,
+                  ),
                 ),
               ),
             ] else ...[
@@ -419,10 +461,12 @@ class _ServiceRequestBarState extends State<ServiceRequestBar> {
                     : _sendRequest,
                 icon: _isSending
                     ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                  ),
+                )
                     : const Icon(Icons.send),
                 label: Text(
                   _isSending
