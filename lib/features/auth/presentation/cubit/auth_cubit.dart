@@ -1,12 +1,17 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:khedma/core/models/user_model.dart';
-import 'package:khedma/features/auth/presentation/cubit/auth_state.dart';
+import 'package:khedma/core/models/worker_model.dart';
+import 'package:khedma/core/enums/user_role.dart';
 import 'package:khedma/core/network/user_api_service.dart';
+import 'package:khedma/core/network/worker_api_service.dart';
+import 'package:khedma/features/auth/presentation/cubit/auth_state.dart';
 
 class AuthCubit extends Cubit<AuthState> {
   AuthCubit() : super(AuthInitial());
 
   final UserApiService userApiService = UserApiService();
+  final WorkerApiService workerApiService = WorkerApiService();
+
   Future<void> signUp(UserModel user) async {
     try {
       emit(AuthLoading());
@@ -27,36 +32,89 @@ class AuthCubit extends Cubit<AuthState> {
       final createdUser = await userApiService.createUser(user.toJson());
 
       emit(AuthAuthenticated(createdUser));
-    } catch (e) {
+    } catch (e, stackTrace) {
+      print('SIGN UP ERROR: $e');
+      print(stackTrace);
+
       emit(AuthError(e.toString()));
     }
   }
 
   Future<void> logIn(String email, String password) async {
     try {
+      print('LOGIN: Started');
       emit(AuthLoading());
+
+      print('LOGIN: Fetching users...');
       final users = await userApiService.getUsers();
-      final matchingUsers = users.where((user) => user.email == email).toList();
+      print('LOGIN: Users fetched: ${users.length}');
+
+      final matchingUsers = users
+          .where(
+            (user) =>
+                user.email.trim().toLowerCase() == email.trim().toLowerCase(),
+          )
+          .toList();
+
       if (matchingUsers.isEmpty) {
+        print('LOGIN: User not found');
         emit(AuthError('User not found'));
         return;
       }
+
       final user = matchingUsers.first;
+      print('LOGIN: User found, role: ${user.role}');
+
       if (user.password != password) {
+        print('LOGIN: Wrong password');
         emit(AuthError('Wrong password'));
         return;
       }
+
+      if (user.role == UserRole.worker) {
+        print('LOGIN: Fetching workers...');
+
+        final workers = await workerApiService.getWorkers();
+
+        print('LOGIN: Workers fetched: ${workers.length}');
+
+        WorkerModel? workerProfile;
+
+        for (final worker in workers) {
+          if (worker.userId == user.id) {
+            workerProfile = worker;
+            break;
+          }
+        }
+
+        if (workerProfile == null) {
+          print('LOGIN: No worker profile found');
+          emit(AuthAuthenticated(user, needsWorkerRegistration: true));
+          return;
+        }
+
+        print('LOGIN: Worker profile found');
+        emit(AuthAuthenticated(user, worker: workerProfile));
+        return;
+      }
+
+      print('LOGIN: Authentication successful');
       emit(AuthAuthenticated(user));
-    } catch (e) {
+    } catch (e, stackTrace) {
+      print('LOGIN ERROR: $e');
+      print(stackTrace);
+
       emit(AuthError(e.toString()));
     }
   }
 
   Future<bool> toggleFavorite(String workerId) async {
     final currentState = state;
+
     if (currentState is! AuthAuthenticated) return false;
 
     final favorites = [...currentState.user.favorites];
+
     if (favorites.contains(workerId)) {
       favorites.remove(workerId);
     } else {
@@ -68,7 +126,9 @@ class AuthCubit extends Cubit<AuthState> {
         currentState.user.id,
         currentState.user.copyWith(favorites: favorites).toJson(),
       );
+
       emit(AuthAuthenticated(updatedUser));
+
       return true;
     } catch (_) {
       return false;
@@ -111,6 +171,7 @@ class AuthCubit extends Cubit<AuthState> {
       );
 
       emit(AuthAuthenticated(result));
+
       return true;
     } catch (_) {
       return false;

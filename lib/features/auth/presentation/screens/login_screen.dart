@@ -6,6 +6,7 @@ import 'package:khedma/features/auth/presentation/cubit/auth_state.dart';
 import 'package:khedma/core/routes/app_routes.dart';
 import 'package:khedma/core/enums/user_role.dart';
 import 'package:khedma/features/auth/presentation/screens/choose_account_type_screen.dart';
+import 'package:khedma/features/worker_registration/presentation/screens/worker_registration_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -55,7 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
               (route) => false,
             );
           },
-          icon: Icon(Icons.arrow_back),
+          icon: const Icon(Icons.arrow_back),
         ),
       ),
       body: SafeArea(
@@ -65,25 +66,25 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(height: 20),
+                const SizedBox(height: 20),
                 Text(
                   'Welcome Back.',
                   style: TextStyle(
                     color: AppColors.textPrimary,
                     fontSize: 30,
-                    fontWeight: .bold,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-                SizedBox(height: 111),
+                const SizedBox(height: 111),
                 Text(
                   'Email address',
                   style: TextStyle(
                     color: AppColors.textPrimary,
                     fontSize: 13,
-                    fontWeight: .w600,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                SizedBox(height: 7),
+                const SizedBox(height: 7),
                 TextField(
                   controller: emailController,
                   keyboardType: TextInputType.emailAddress,
@@ -113,7 +114,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                 ),
-                SizedBox(height: 20),
+                const SizedBox(height: 20),
                 Text(
                   'Password',
                   style: TextStyle(
@@ -122,7 +123,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
                 TextField(
                   controller: passwordController,
                   obscureText: !isPasswordVisible,
@@ -165,23 +166,39 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                 ),
-                SizedBox(height: 60),
+                const SizedBox(height: 60),
                 BlocConsumer<AuthCubit, AuthState>(
                   listener: (context, state) {
                     if (state is AuthAuthenticated) {
                       final role = state.user.role;
 
                       if (role == UserRole.customer) {
-                        Navigator.pushReplacementNamed(context, AppRoutes.home);
-                      } else if (role == UserRole.worker) {
-                        Navigator.pushReplacementNamed(
+                        Navigator.pushNamedAndRemoveUntil(
                           context,
-                          AppRoutes.workerDashboard,
+                          AppRoutes.home,
+                          (route) => false,
                         );
+                      } else if (role == UserRole.worker) {
+                        if (state.needsWorkerRegistration) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  WorkerRegistrationScreen(user: state.user),
+                            ),
+                          );
+                        } else {
+                          Navigator.pushNamedAndRemoveUntil(
+                            context,
+                            AppRoutes.workerDashboard,
+                            (route) => false,
+                          );
+                        }
                       } else if (role == UserRole.admin) {
-                        Navigator.pushReplacementNamed(
+                        Navigator.pushNamedAndRemoveUntil(
                           context,
                           AppRoutes.adminDashboard,
+                          (route) => false,
                         );
                       }
                     }
@@ -201,7 +218,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         onPressed: isLoading
                             ? null
                             : () {
-                                String? errorMessage = validateInputs();
+                                final errorMessage = validateInputs();
 
                                 if (errorMessage != null) {
                                   ScaffoldMessenger.of(context).showSnackBar(
@@ -215,13 +232,15 @@ class _LoginScreenState extends State<LoginScreen> {
                                 }
                               },
                         child: isLoading
-                            ? CircularProgressIndicator(color: Colors.white)
-                            : Text('Log In'),
+                            ? const CircularProgressIndicator(
+                                color: Colors.white,
+                              )
+                            : const Text('Log In'),
                       ),
                     );
                   },
                 ),
-                SizedBox(height: 200),
+                const SizedBox(height: 200),
                 Center(
                   child: GestureDetector(
                     onTap: () {
@@ -239,7 +258,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           fontSize: 12,
                         ),
                         children: [
-                          TextSpan(text: 'New to Khedma? '),
+                          const TextSpan(text: 'New to Khedma? '),
                           TextSpan(
                             text: 'Create an account',
                             style: TextStyle(
